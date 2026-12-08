@@ -1,0 +1,37 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: paypulse-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: paypulse_db
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    container_name: paypulse-app
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      PORT: 8080
+      MYSQLHOST: mysql
+      MYSQLPORT: 3306
+      MYSQLDATABASE: paypulse_db
+      MYSQLUSER: root
+      MYSQLPASSWORD: root
+      JWT_SECRET: cGF5cHVsc2UtZGV2LXNlY3JldC1rZXktY2hhbmdlLWluLXByb2R1Y3Rpb24tMjU2Yml0cw==
+    ports:
+      - "8080:8080"
+
+volumes:
+  mysql_data:

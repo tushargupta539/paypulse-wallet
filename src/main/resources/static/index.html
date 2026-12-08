@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PayPulse — Digital Wallet &amp; Payment Gateway</title>
+    <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+<header class="topbar">
+    <div class="brand">
+        <span class="logo-dot"></span>
+        <div>
+            <h1>PayPulse Wallet</h1>
+            <p class="subtitle">Spring Boot 3 &bull; MySQL Double-Entry Ledger &bull; FX &amp; Webhook Gateway</p>
+        </div>
+    </div>
+    <nav class="topbar-actions">
+        <a href="/swagger-ui.html" target="_blank" rel="noopener" class="btn btn-ghost">Swagger API Docs</a>
+        <a href="/actuator/health" target="_blank" rel="noopener" class="btn btn-ghost">Health</a>
+        <button id="logoutBtn" class="btn btn-danger hidden" type="button">Sign Out</button>
+    </nav>
+</header>
+
+<main class="container">
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- Authentication Panel -->
+    <section id="authSection" class="card auth-card">
+        <div class="tabs">
+            <button id="tabLogin" class="tab active" type="button">Sign In</button>
+            <button id="tabRegister" class="tab" type="button">Create Account</button>
+        </div>
+
+        <form id="loginForm" class="form-grid">
+            <label>
+                Email
+                <input type="email" id="loginEmail" required placeholder="tushar@example.com" />
+            </label>
+            <label>
+                Password
+                <input type="password" id="loginPassword" required minlength="6" placeholder="••••••••" />
+            </label>
+            <button type="submit" class="btn btn-primary">Sign In</button>
+        </form>
+
+        <form id="registerForm" class="form-grid hidden">
+            <label>
+                Full Name
+                <input type="text" id="regName" required placeholder="Tushar Gupta" />
+            </label>
+            <label>
+                Email
+                <input type="email" id="regEmail" required placeholder="tushar@example.com" />
+            </label>
+            <label>
+                Phone
+                <input type="tel" id="regPhone" required placeholder="+919335810067" />
+            </label>
+            <label>
+                Password
+                <input type="password" id="regPassword" required minlength="6" placeholder="Min 6 chars" />
+            </label>
+            <button type="submit" class="btn btn-primary">Register &amp; Provision INR Wallet</button>
+        </form>
+
+        <aside class="fx-widget">
+            <h3>Live Third-Party FX Quote</h3>
+            <div class="fx-row">
+                <select id="fxFrom">
+                    <option value="USD">USD</option>
+                    <option value="INR">INR</option>
+                    <option value="EUR">EUR</option>
+                    <option value="GBP">GBP</option>
+                </select>
+                <span>&rarr;</span>
+                <select id="fxTo">
+                    <option value="INR">INR</option>
+                    <option value="USD">USD</option>
+                    <option value="EUR">EUR</option>
+                    <option value="GBP">GBP</option>
+                </select>
+                <button id="fetchFxBtn" type="button" class="btn btn-secondary">Quote</button>
+            </div>
+            <p id="fxResult" class="muted">Click Quote to query Frankfurter FX API (with fallback).</p>
+        </aside>
+    </section>
+
+    <!-- Authenticated Workspace -->
+    <section id="dashboardSection" class="hidden">
+        <div class="grid-2">
+            <!-- Wallets Card -->
+            <article class="card">
+                <div class="card-header">
+                    <div>
+                        <h2>My Wallets</h2>
+                        <p id="welcomeUser" class="muted"></p>
+                    </div>
+                    <form id="createWalletForm" class="inline-form">
+                        <select id="newWalletCurrency" aria-label="Currency">
+                            <option value="USD">USD</option>
+                            <option value="INR">INR</option>
+                            <option value="EUR">EUR</option>
+                            <option value="GBP">GBP</option>
+                        </select>
+                        <button type="submit" class="btn btn-secondary">+ Wallet</button>
+                    </form>
+                </div>
+                <div id="walletList" class="wallet-list"></div>
+            </article>
+
+            <!-- SQL Analytics Card -->
+            <article class="card">
+                <div class="card-header">
+                    <h2>SQL Volume Analytics</h2>
+                    <button id="refreshBtn" type="button" class="btn btn-ghost">Refresh</button>
+                </div>
+                <div id="analyticsPanel" class="analytics-grid">
+                    <div class="stat-box">
+                        <span class="stat-label">Total Outgoing</span>
+                        <strong id="totalOutgoing">0.00</strong>
+                    </div>
+                    <div id="breakdownList" class="breakdown-list"></div>
+                </div>
+            </article>
+        </div>
+
+        <!-- Operations Grid -->
+        <div class="grid-3">
+            <!-- Top-Up -->
+            <article class="card">
+                <h3>1. Top Up Wallet</h3>
+                <form id="topUpForm" class="form-grid">
+                    <label>
+                        Target Wallet
+                        <select id="topUpWallet" required></select>
+                    </label>
+                    <label>
+                        Amount
+                        <input type="number" id="topUpAmount" min="1" step="0.01" required placeholder="1000.00" />
+                    </label>
+                    <label>
+                        Note
+                        <input type="text" id="topUpDesc" placeholder="UPI / Card Deposit" />
+                    </label>
+                    <button type="submit" class="btn btn-primary">Add Funds</button>
+                </form>
+            </article>
+
+            <!-- P2P Transfer -->
+            <article class="card">
+                <h3>2. P2P Transfer (Multi-Currency FX)</h3>
+                <form id="transferForm" class="form-grid">
+                    <label>
+                        From Wallet
+                        <select id="transferSource" required></select>
+                    </label>
+                    <label>
+                        Target Wallet Number
+                        <input type="text" id="transferTarget" required placeholder="PP-USD-..." />
+                    </label>
+                    <label>
+                        Amount
+                        <input type="number" id="transferAmount" min="0.01" step="0.01" required placeholder="250.00" />
+                    </label>
+                    <label>
+                        Note
+                        <input type="text" id="transferDesc" placeholder="Peer transfer" />
+                    </label>
+                    <button type="submit" class="btn btn-primary">Send Transfer</button>
+                </form>
+            </article>
+
+            <!-- Merchant Payment -->
+            <article class="card">
+                <h3>3. Merchant Payment &amp; Webhook</h3>
+                <form id="merchantForm" class="form-grid">
+                    <label>
+                        From Wallet
+                        <select id="merchantSource" required></select>
+                    </label>
+                    <label>
+                        Merchant
+                        <select id="merchantCode" required></select>
+                    </label>
+                    <label>
+                        Amount
+                        <input type="number" id="merchantAmount" min="1" step="0.01" required placeholder="199.00" />
+                    </label>
+                    <label>
+                        Note
+                        <input type="text" id="merchantDesc" placeholder="Prepaid plan recharge" />
+                    </label>
+                    <button type="submit" class="btn btn-primary">Pay Merchant</button>
+                </form>
+            </article>
+        </div>
+
+        <!-- Transactions & Ledger Statement -->
+        <div class="grid-2">
+            <article class="card">
+                <h2>Recent Transactions</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Reference</th>
+                            <th>Type</th>
+                            <th>Amount</th>
+                            <th>FX Rate</th>
+                            <th>Status</th>
+                        </tr>
+                        </thead>
+                        <tbody id="txTableBody"></tbody>
+                    </table>
+                </div>
+            </article>
+
+            <article class="card">
+                <div class="card-header">
+                    <h2>Double-Entry Ledger Statement</h2>
+                    <select id="statementWalletSelect" aria-label="Select wallet for statement"></select>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Reference</th>
+                            <th>Entry</th>
+                            <th>Amount</th>
+                            <th>Balance After</th>
+                        </tr>
+                        </thead>
+                        <tbody id="ledgerTableBody"></tbody>
+                    </table>
+                </div>
+            </article>
+        </div>
+
+        <!-- Webhook Delivery Audit Log -->
+        <article class="card">
+            <h2>Third-Party Merchant Webhook Delivery Logs</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Transaction</th>
+                        <th>Merchant</th>
+                        <th>Status</th>
+                        <th>HTTP Code</th>
+                        <th>Summary</th>
+                    </tr>
+                    </thead>
+                    <tbody id="webhookTableBody"></tbody>
+                </table>
+            </div>
+        </article>
+    </section>
+</main>
+
+<script src="/app.js"></script>
+</body>
+</html>
